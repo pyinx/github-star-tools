@@ -1,0 +1,175 @@
+{
+  "version": 2,
+  "description": "两级功能分类法（一级分类 + 二级分类）。可自由增删分类或调整 keywords。脚本按 keywords 做子串匹配（中英文均可），智能体也可经 update_repo.py 修正分类。一级分类决定归属，二级分类在一级内部进一步细分。",
+  "categories": [
+    {
+      "name": "视频",
+      "description": "视频相关：创作、编辑、搬运、二创、转码、播放、直播、字幕配音",
+      "keywords": ["video", "视频", "player", "播放器", "ffmpeg", "media", "codec", "直播", "字幕", "影片"],
+      "subcategories": [
+        {"name": "视频创作", "keywords": ["创作", "生成", "generate", "creation", "数字人", "digital human", "文生视频", "text-to-video", "ai video", "ai视频", "口播"]},
+        {"name": "视频编辑", "keywords": ["编辑", "剪辑", "editing", "editor", "cut", "premiere", "剪映", "capcut", "timeline", "非线性编辑"]},
+        {"name": "视频搬运", "keywords": ["搬运", "下载", "download", "downloader", "youtube-dl", "yt-dlp", "republish", "网盘", "录屏", "record", "录播"]},
+        {"name": "视频二创", "keywords": ["二创", "混剪", "remix", "clip", "切片", "二次创作", "douyin", "抖音", "tiktok", "短视频"]},
+        {"name": "视频转码处理", "keywords": ["转码", "transcode", "encode", "编码", "convert", "ffmpeg", "codec", "压缩", "mux"]},
+        {"name": "视频播放", "keywords": ["播放器", "player", "playback", "vlc", "mpv", "弹幕", "danmaku", "bilibili"]},
+        {"name": "直播推流", "keywords": ["直播", "live", "stream", "streaming", "obs", "rtmp", "推流", "broadcast", "弹幕"]},
+        {"name": "字幕配音", "keywords": ["字幕", "subtitle", "caption", "srt", "ass", "配音", "dub", "dubbing", "翻译", "译制"]}
+      ]
+    },
+    {
+      "name": "编程",
+      "description": "编程与开发工具：语言/编译器、框架/库、CLI、IDE、构建部署、代码质量",
+      "keywords": ["compiler", "interpreter", "language", "framework", "library", "sdk", "rust", "python", "javascript", "typescript", "golang", "runtime", "parser", "linter", "编程", "编译器", "框架", "库"],
+      "subcategories": [
+        {"name": "编程语言/编译器", "keywords": ["compiler", "interpreter", "language", "runtime", "parser", "rust", "golang", "zig", "编译器", "编程语言"]},
+        {"name": "框架/库", "keywords": ["framework", "library", "sdk", "react", "vue", "django", "spring", "express", "框架", "库"]},
+        {"name": "CLI/终端", "keywords": ["cli", "terminal", "shell", "tui", "command-line", "命令行", "终端", "zsh", "fish"]},
+        {"name": "IDE/编辑器", "keywords": ["ide", "editor", "vim", "neovim", "vscode", "emacs", "编辑器", "代码编辑器"]},
+        {"name": "构建/部署", "keywords": ["build", "ci", "cd", "devops", "docker", "kubernetes", "deploy", "部署", "构建", "流水线"]},
+        {"name": "代码质量", "keywords": ["linter", "formatter", "lint", "format", "static analysis", "格式化", "代码检查", "formatting"]}
+      ]
+    },
+    {
+      "name": "AI",
+      "description": "人工智能：大模型、Agent、RAG、图像/语音生成、训练微调、推理部署",
+      "keywords": ["ai", "llm", "gpt", "model", "agent", "rag", "machine learning", "deep learning", "transformer", "diffusion", "人工智能", "大模型"],
+      "subcategories": [
+        {"name": "大模型/LLM", "keywords": ["llm", "gpt", "model", "transformer", "llama", "qwen", "chatglm", "语言模型", "大模型", "chatbot"]},
+        {"name": "Agent", "keywords": ["agent", "agentic", "智能体", "工作流", "workflow", "automation agent", "多智能体"]},
+        {"name": "RAG/知识库", "keywords": ["rag", "retrieval", "embedding", "vector", "knowledge base", "知识库", "检索", "向量库"]},
+        {"name": "图像生成", "keywords": ["diffusion", "stable diffusion", "sd", "text-to-image", "文生图", "图像生成", "image generation", "midjourney"]},
+        {"name": "语音/音频AI", "keywords": ["tts", "asr", "speech", "voice", "语音合成", "语音识别", "配音", "声音克隆"]},
+        {"name": "训练/微调", "keywords": ["train", "fine-tune", "finetune", "lora", "训练", "微调", "预训练", "量化"]},
+        {"name": "推理部署", "keywords": ["inference", "serving", "onnx", "tensorrt", "推理", "模型部署", "vllm", "部署"]},
+        {"name": "提示词/调优", "keywords": ["prompt", "提示词", "prompt engineering", "提示工程", "调优"]}
+      ]
+    },
+    {
+      "name": "小说阅读",
+      "description": "小说/阅读/电子书：阅读器、小说下载、网文轻小说、电子书管理",
+      "keywords": ["novel", "小说", "epub", "reader", "book", "阅读", "电子书", "网文", "light novel", "轻小说", "ebook"],
+      "subcategories": [
+        {"name": "阅读器", "keywords": ["reader", "阅读器", "epub", "ebook reader", "读书", "book reader"]},
+        {"name": "小说下载/爬取", "keywords": ["novel download", "小说下载", "网文", "小说爬虫", "scraper novel", "追书"]},
+        {"name": "网文/轻小说", "keywords": ["网文", "轻小说", "light novel", "web novel", "小说", "番剧"]},
+        {"name": "电子书管理", "keywords": ["calibre", "ebook", "电子书", "书库", "library management", "书签"]}
+      ]
+    },
+    {
+      "name": "图片",
+      "description": "图片：处理、生成、图标插画、OCR",
+      "keywords": ["image", "图片", "photo", "imagemagick", "ocr", "icon", "illustration", "图像"],
+      "subcategories": [
+        {"name": "图片处理", "keywords": ["image edit", "图片处理", "crop", "resize", "convert image", "imagemagick", "图像处理", "压缩图片"]},
+        {"name": "图片生成", "keywords": ["image generation", "图片生成", "ai art", "绘画", "stable diffusion", "comfyui", "文生图"]},
+        {"name": "图标/插画", "keywords": ["icon", "illustration", "图标", "插画", "logo", "svg"]},
+        {"name": "OCR/识别", "keywords": ["ocr", "文字识别", "识别", "文字提取", "扫描"]}
+      ]
+    },
+    {
+      "name": "音频音乐",
+      "description": "音频与音乐：音频处理、音乐生成、语音配音",
+      "keywords": ["audio", "音乐", "music", "sound", "语音", "tts", "asr", "音频"],
+      "subcategories": [
+        {"name": "音频处理", "keywords": ["audio", "音频", "audio editor", "音频编辑", "录音", "降噪", "音频转换"]},
+        {"name": "音乐生成", "keywords": ["music generation", "音乐生成", "ai music", "suno", "作曲", "编曲", "midi"]},
+        {"name": "语音/配音", "keywords": ["tts", "asr", "speech", "语音合成", "语音识别", "配音", "声音克隆", "voice"]}
+      ]
+    },
+    {
+      "name": "游戏",
+      "description": "游戏：引擎、模组、模拟器、独立游戏",
+      "keywords": ["game", "engine", "unity", "godot", "mod", "游戏", "引擎", "emulator", "模拟器"],
+      "subcategories": [
+        {"name": "游戏引擎", "keywords": ["game engine", "游戏引擎", "unity", "godot", "unreal", "引擎", "cocos"]},
+        {"name": "模组/工具", "keywords": ["mod", "模组", "game tool", "游戏工具", "地图编辑器", "存档"]},
+        {"name": "模拟器", "keywords": ["emulator", "模拟器", "rom", "游戏机模拟"]},
+        {"name": "独立游戏", "keywords": ["indie game", "独立游戏", "小游戏", "单机游戏"]}
+      ]
+    },
+    {
+      "name": "文档知识",
+      "description": "文档与知识管理：笔记、文档生成、思维导图/白板、幻灯片",
+      "keywords": ["note", "笔记", "docs", "documentation", "mindmap", "whiteboard", "slides", "obsidian", "文档", "知识"],
+      "subcategories": [
+        {"name": "笔记", "keywords": ["note", "笔记", "obsidian", "notion", "logseq", "读书笔记", "随手记"]},
+        {"name": "文档生成", "keywords": ["docs", "documentation", "site generator", "文档", "文档站", "mkdocs", "docusaurus", "wiki"]},
+        {"name": "思维导图/白板", "keywords": ["mindmap", "whiteboard", "思维导图", "白板", "流程图", "flowchart", "drawio"]},
+        {"name": "幻灯片/PPT", "keywords": ["slides", "presentation", "ppt", "幻灯片", "reveal", "marp", "演示"]}
+      ]
+    },
+    {
+      "name": "设计",
+      "description": "设计：UI/UX、原型、3D/建模、动效/动画",
+      "keywords": ["ui", "ux", "design", "figma", "3d", "blender", "animation", "设计", "原型", "建模"],
+      "subcategories": [
+        {"name": "UI/UX", "keywords": ["ui", "ux", "design system", "设计", "界面设计", "设计系统", "组件库"]},
+        {"name": "原型/设计稿", "keywords": ["figma", "prototype", "原型", "设计稿", "mockup", "蓝湖"]},
+        {"name": "3D/建模", "keywords": ["3d", "blender", "modeling", "建模", "三维", "three.js", "c4d"]},
+        {"name": "动效/动画", "keywords": ["animation", "动效", "动画", "motion", "after effects", "ae", "lottie"]}
+      ]
+    },
+    {
+      "name": "网络爬虫",
+      "description": "网络与爬虫：爬虫、代理/翻墙、下载器、HTTP/API 客户端",
+      "keywords": ["crawler", "scraper", "spider", "proxy", "vpn", "downloader", "http client", "爬虫", "代理", "下载器", "抓取"],
+      "subcategories": [
+        {"name": "爬虫/抓取", "keywords": ["crawler", "scraper", "spider", "爬虫", "抓取", "采集", "数据采集"]},
+        {"name": "代理/翻墙", "keywords": ["proxy", "vpn", "代理", "翻墙", "tunnel", "clash", "v2ray", "机场"]},
+        {"name": "下载器", "keywords": ["downloader", "下载器", "下载工具", "aria2", "磁力", "bt", "种子"]},
+        {"name": "HTTP/API", "keywords": ["http client", "rest", "api client", "curl", "请求", "接口测试", "postman"]}
+      ]
+    },
+    {
+      "name": "安全",
+      "description": "安全：渗透/漏洞、密码学、鉴权",
+      "keywords": ["security", "pentest", "cve", "crypto", "exploit", "vulnerability", "auth", "安全", "密码", "渗透"],
+      "subcategories": [
+        {"name": "渗透/漏洞", "keywords": ["pentest", "exploit", "vulnerability", "cve", "渗透", "漏洞", "红队", "扫描器"]},
+        {"name": "密码学", "keywords": ["crypto", "cryptography", "密码", "加密", "解密", "哈希"]},
+        {"name": "鉴权/权限", "keywords": ["auth", "authentication", "鉴权", "认证", "权限", "sso", "oauth"]}
+      ]
+    },
+    {
+      "name": "数据",
+      "description": "数据：数据库、数据分析/可视化、ETL/管道",
+      "keywords": ["data", "database", "sql", "visualization", "analytics", "etl", "pandas", "chart", "数据", "数据库"],
+      "subcategories": [
+        {"name": "数据库", "keywords": ["database", "sql", "nosql", "数据库", "postgres", "mysql", "redis", "sqlite", "时序"]},
+        {"name": "数据分析/可视化", "keywords": ["data analysis", "analytics", "visualization", "chart", "数据可视化", "数据分析", "pandas", "bi"]},
+        {"name": "ETL/管道", "keywords": ["etl", "pipeline", "数据管道", "数据采集", "同步"]}
+      ]
+    },
+    {
+      "name": "工具",
+      "description": "通用工具（兜底分类）：效率/自动化、文件管理、系统工具、其他",
+      "keywords": ["tool", "cli", "utility", "automation", "productivity", "script", "devops", "terminal", "效率", "工具", "自动化"],
+      "subcategories": [
+        {"name": "效率/自动化", "keywords": ["productivity", "automation", "efficiency", "效率", "自动化", "脚本", "工作流"]},
+        {"name": "文件管理", "keywords": ["file manager", "文件管理", "文件同步", "sync", "备份", "磁盘", "整理"]},
+        {"name": "系统工具", "keywords": ["system", "utility", "系统工具", "硬件", "monitor", "监控", "终端工具"]},
+        {"name": "其他", "keywords": ["other", "杂项", "misc", "未分类"]}
+      ]
+    },
+    {
+      "name": "学习",
+      "description": "学习与资料：教程/课程、面试题/刷题",
+      "keywords": ["tutorial", "course", "interview", "leetcode", "教程", "课程", "面试", "刷题", "学习"],
+      "subcategories": [
+        {"name": "教程/课程", "keywords": ["tutorial", "course", "教程", "课程", "自学", "公开课", "handbook"]},
+        {"name": "面试题/刷题", "keywords": ["interview", "面试", "刷题", "leetcode", "算法题", "八股"]}
+      ]
+    },
+    {
+      "name": "移动",
+      "description": "移动开发：Android、iOS、跨平台",
+      "keywords": ["android", "ios", "mobile", "flutter", "react native", "kotlin", "swift", "移动", "安卓", "苹果"],
+      "subcategories": [
+        {"name": "Android", "keywords": ["android", "安卓", "kotlin", "jetpack"]},
+        {"name": "iOS", "keywords": ["ios", "swift", "objective-c", "苹果", "iphone"]},
+        {"name": "跨平台", "keywords": ["flutter", "react native", "跨平台", "xamarin", "uni-app", "小程序"]}
+      ]
+    }
+  ]
+}
