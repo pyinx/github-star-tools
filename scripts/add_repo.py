@@ -23,8 +23,8 @@ import classify
 def main():
     ap = argparse.ArgumentParser(description="Add a single GitHub repo by URL")
     ap.add_argument("--url", required=True, help="GitHub repository URL")
-    ap.add_argument("--category", help="Override auto-classified 一级分类")
-    ap.add_argument("--subcategory", help="Override auto-classified 二级分类")
+    ap.add_argument("--category", help="一级分类（可逗号分隔多个，如 '视频,AI'）；覆盖自动分类")
+    ap.add_argument("--subcategory", help="二级分类（逗号分隔，与 --category 按位置配对）")
     ap.add_argument("--summary", help="Chinese intro/summary for the repo")
     ap.add_argument("--tags", help="Comma-separated extra tags")
     ap.add_argument("--data-dir", help="Override data directory")
@@ -65,9 +65,14 @@ def main():
         " ".join(meta["topics"] or []),
         meta.get("language") or "",
     ])
-    auto_cat, auto_sub = classify.classify(text, cfg)
-    category = args.category or auto_cat
-    subcategory = args.subcategory or auto_sub
+    # Build the full set of (category, subcategory) pairs:
+    #   - explicit --category/--subcategory (comma lists) override everything
+    #   - otherwise auto-classify into up to 3 categories
+    if args.category:
+        pairs = classify.parse_category_pairs(args.category, args.subcategory)
+    else:
+        pairs = classify.classify_multi(text, cfg, top_n=3)
+    category, subcategory = pairs[0]
 
     row = {
         "full_name": full_name,
@@ -90,10 +95,10 @@ def main():
             ensure_ascii=False,
         ),
     }
-    db.upsert_repo(conn, row)
+    db.upsert_repo(conn, row, categories=pairs)
     conn.close()
-    sub_disp = f" / {subcategory}" if subcategory else ""
-    print(f"[add] added {norm['full_name']} -> category={category}{sub_disp}, stars={meta['stars']}")
+    cats_disp = " / ".join(f"{c}{('/' + s) if s else ''}" for c, s in pairs)
+    print(f"[add] added {norm['full_name']} -> 分类=[{cats_disp}], stars={meta['stars']}")
 
 
 if __name__ == "__main__":

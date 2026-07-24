@@ -70,10 +70,13 @@ def build_report(rows, data_dir):
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
+        # Each repo may carry several (category, subcategory) pairs via _cats.
+        cats = r.get("_cats") or [(r.get("category"), r.get("subcategory"))]
+        cat_col = " / ".join(c for c, s in cats if c)
+        sub_col = " / ".join(s for c, s in cats if s)
         summary = (r.get("summary") or "").replace("|", "/").replace("\n", " ")
-        sub = r.get("subcategory") or ""
         lines.append(
-            f"| [{r['full_name']}]({r['url']}) | {r['category']} | {sub} | "
+            f"| [{r['full_name']}]({r['url']}) | {cat_col} | {sub_col} | "
             f"{r.get('stars', 0)} | {r.get('language') or ''} | {summary} |"
         )
     return "\n".join(lines) + "\n"
@@ -84,8 +87,8 @@ def main():
     ap.add_argument("--file", help="Path to .md/.txt file")
     ap.add_argument("--urls", help="Comma-separated URLs")
     ap.add_argument("--urls-file", help="File with one URL per line")
-    ap.add_argument("--category", help="Force a single 一级分类 for all")
-    ap.add_argument("--subcategory", help="Force a single 二级分类 for all")
+    ap.add_argument("--category", help="强制全部归入指定一级分类（逗号分隔可多个，如 '视频,AI'）")
+    ap.add_argument("--subcategory", help="强制二级分类（逗号分隔，与 --category 按位置配对）")
     ap.add_argument("--export", help="Write Markdown report to this path")
     ap.add_argument("--overwrite", action="store_true", help="Update existing repos")
     ap.add_argument("--data-dir", help="Override data directory")
@@ -143,9 +146,13 @@ def main():
             " ".join(meta["topics"] or []),
             meta.get("language") or "",
         ])
-        auto_cat, auto_sub = classify.classify(text, cfg)
-        category = args.category or auto_cat
-        subcategory = args.subcategory or auto_sub
+        # Build the full set of (category, subcategory) pairs. Explicit
+        # --category/--subcategory (comma lists) override the auto-classification.
+        if args.category:
+            pairs = classify.parse_category_pairs(args.category, args.subcategory)
+        else:
+            pairs = classify.classify_multi(text, cfg, top_n=3)
+        category, subcategory = pairs[0]
         row = {
             "full_name": full_name,
             "url": meta["url"] or norm["url"],
@@ -164,10 +171,11 @@ def main():
             "source": "import",
             "tags": json.dumps([], ensure_ascii=False),
         }
-        db.upsert_repo(conn, row)
+        row["_cats"] = pairs
+        db.upsert_repo(conn, row, categories=pairs)
         imported.append(row)
-        sub_disp = f" / {subcategory}" if subcategory else ""
-        print(f"[import] + {norm['full_name']} ({category}{sub_disp})")
+        cats_disp = " / ".join(f"{c}{('/' + s) if s else ''}" for c, s in pairs)
+        print(f"[import] + {norm['full_name']} ({cats_disp})")
         time.sleep(0.4)  # courtesy pause to avoid hammering the API
 
     conn.close()

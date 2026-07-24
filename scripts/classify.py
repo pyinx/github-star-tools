@@ -48,23 +48,32 @@ def _hits(text, keywords):
 
 
 def classify(text, cfg=None, fallback=DEFAULT_FALLBACK):
-    """Return the best-matching (category, subcategory) pair for the text.
+    """Return the single best-matching (category, subcategory) pair.
 
-    text is typically built by the caller as:
-        f"{name} {description} {' '.join(topics)} {language}"
+    Kept for backward compatibility; it returns the top result of
+    classify_multi(). See classify_multi() for the scoring details.
+    """
+    pairs = classify_multi(text, cfg, top_n=1)
+    return pairs[0] if pairs else (fallback, "")
 
-    A category's score is the sum of its own keyword hits plus half of the best
-    matching subcategory's hits (so a repo that only matches a subcategory
-    keyword, e.g. "剪辑", still routes to the right top-level category). The top
-    category by combined score wins; within it, the highest-scoring subcategory
-    is chosen (empty string when none matches). Ties go to the earlier category.
+
+def classify_multi(text, cfg=None, top_n=3, fallback=DEFAULT_FALLBACK):
+    """Return up to `top_n` (category, subcategory) pairs, best-scoring first.
+
+    A repo may legitimately belong to several categories (e.g. a video editor
+    that is also AI-powered). This returns ALL categories with a positive score,
+    de-duplicated, sorted by descending combined score, capped at `top_n`.
+
+    Scoring per category: own keyword hits + 0.5 * best matching subcategory
+    hits (so a repo that only matches a subcategory keyword, e.g. "剪辑", still
+    routes to the right top-level category). Within a category the
+    highest-scoring subcategory is chosen.
     """
     tax = load_taxonomy(cfg)
     cats = tax.get("categories", [])
     text = (text or "").lower()
 
-    best_cat, best_sub, best_score = fallback, "", 0.0
-    found = False
+    scored = []
     for c in cats:
         own = _hits(text, c.get("keywords", []))
         sub_name, sub_score = "", 0
@@ -74,12 +83,36 @@ def classify(text, cfg=None, fallback=DEFAULT_FALLBACK):
                 sub_score = s
                 sub_name = sub["name"]
         combined = own + 0.5 * sub_score
-        if combined > best_score:
-            best_score = combined
-            best_cat = c["name"]
-            best_sub = sub_name if sub_score > 0 else ""
-            found = True
-    return (best_cat, best_sub) if found else (fallback, "")
+        if combined > 0:
+            scored.append(((c["name"], sub_name if sub_score > 0 else ""), combined))
+
+    scored.sort(key=lambda x: -x[1])
+    seen, result = set(), []
+    for pair, _ in scored:
+        if pair in seen:
+            continue
+        seen.add(pair)
+        result.append(pair)
+        if len(result) >= top_n:
+            break
+    return result or [(fallback, "")]
+
+
+def parse_category_pairs(category_arg, subcategory_arg):
+    """Parse comma-separated --category / --subcategory CLI values into a list
+    of (category, subcategory) pairs, matched positionally.
+
+    Examples:
+      "视频,AI"                      -> [("视频",""), ("AI","")]
+      "视频,AI" / "视频编辑,图像生成" -> [("视频","视频编辑"), ("AI","图像生成")]
+    """
+    cats = [c.strip() for c in (category_arg or "").split(",") if c.strip()]
+    subs = [s.strip() for s in (subcategory_arg or "").split(",") if s.strip()]
+    pairs = []
+    for i, c in enumerate(cats):
+        sub = subs[i] if i < len(subs) else ""
+        pairs.append((c, sub))
+    return pairs
 
 
 def category_list(cfg=None):

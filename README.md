@@ -21,6 +21,7 @@
 附加能力：
 
 - **两层分类**：视频 / 编程 / AI / 小说阅读 / 图片 / 音频音乐 / 游戏 / 文档知识 / 设计 / 网络爬虫 / 安全 / 数据 / 工具 / 学习 / 移动，每个一级分类下细分 3–8 个二级分类（详见[分类体系](#分类体系两级)）。
+- **一个仓库支持多个分类**：自动归类最多返回 3 个（一级+二级）组合，也能手动用逗号一次指定多个（如 `视频,AI`）；分类以多对多方式存储（见[数据存储](#数据存储)）。
 - **可编辑分类法**：分类规则集中在 `references/categories.json`，你随时可增删分类、调整关键词，脚本自动生效。
 - **中文简介**：仓库默认简介取自 GitHub API，可联网获取后由 AI 用 `update_repo.py` 写入更贴合的中文介绍。
 - **Markdown 报告**：导入 / 搜索 / 推荐的结果都可导出为 Markdown 报告，便于归档与回看。
@@ -121,8 +122,8 @@ python3 scripts/init_db.py --force
 # 从 Markdown / TXT 文件导入
 python3 scripts/import_repos.py --file notes.md
 
-# 指定全部强制分类（仅在你确信它们都属于同一类时使用）
-python3 scripts/import_repos.py --file notes.md --category 视频 --subcategory 视频编辑
+# 指定全部强制分类（逗号可多个；仅在你确信它们都属于这些类时使用）
+python3 scripts/import_repos.py --file notes.md --category "视频,AI" --subcategory "视频编辑,图像生成"
 
 # 从逗号分隔的 URL 列表导入
 python3 scripts/import_repos.py --urls "https://github.com/owner/repo1,https://github.com/owner/repo2"
@@ -137,6 +138,8 @@ python3 scripts/import_repos.py --file notes.md --overwrite
 python3 scripts/import_repos.py --file notes.md --export report.md
 ```
 
+> 自动归类会为每个仓库返回**最多 3 个分类组合**（例如一个 AI 视频编辑器可能同时归入「视频 / 视频编辑」与「AI / 图像生成」）。用 `--category` / `--subcategory` 的**逗号列表**可手动指定多个，二者按位置配对（`--category "视频,AI"` 对应 `--subcategory "视频编辑,图像生成"`）。
+
 **关于 PDF**：纯标准库解析 PDF 不可靠，因此设计上由 AI 工具**原生读取 PDF**、提取其中的 GitHub 链接后，再通过 `--urls` 或 `--urls-file` 传入脚本，无需脚本解析 PDF。
 
 导入后，仓库的 `summary` 默认取自 GitHub API 描述。如需更贴的中文介绍，见[修改收藏](#修改已收藏的仓库)。
@@ -147,12 +150,12 @@ python3 scripts/import_repos.py --file notes.md --export report.md
 python3 scripts/add_repo.py --url https://github.com/owner/repo
 ```
 
-可覆盖自动分类与简介：
+自动归类（最多 3 个分类组合）并入库。可覆盖自动分类与简介：
 
 ```bash
 python3 scripts/add_repo.py \
   --url https://github.com/owner/repo \
-  --category 视频 --subcategory 视频编辑 \
+  --category "视频,AI" --subcategory "视频编辑,图像生成" \
   --summary "一个基于 ffmpeg 的跨平台视频剪辑工具" \
   --tags "剪辑,开源"
 ```
@@ -193,7 +196,7 @@ python3 scripts/trending_recommend.py --top 8 --export trending.md
 # 本地按相关度搜索
 python3 scripts/search.py "视频剪辑工具"
 
-# 限制到某个一级 / 二级分类
+# 限制到某个一级 / 二级分类（"包含"匹配：仓库可有多分类）
 python3 scripts/search.py "剪辑" --category 视频
 python3 scripts/search.py "下载" --subcategory 视频搬运
 
@@ -218,7 +221,15 @@ python3 scripts/update_repo.py \
   --tags "游戏引擎,开源"
 ```
 
-可用于修正自动分类、补充中文简介或重设标签。
+- **分类会被整体替换**：`--category` / `--subcategory` 会**覆盖**该仓库已有的分类。若想**追加**而不是替换，加 `--append`（逗号列表可一次加多个，按位置配对）：
+  ```bash
+  # 在现有分类基础上，再追加「编程 / 框架库」
+  python3 scripts/update_repo.py --url https://github.com/owner/repo \
+    --category 编程 --subcategory "框架/库" --append
+  ```
+- 不传 `--category` 时只打印当前分类、不做改动。
+- 支持用**原链接**修改已改名/迁移的仓库（如 `facebook/react` 会以规范名 `react/react` 定位）。
+- 可用于修正自动分类、补充中文简介或重设标签。
 
 ---
 
@@ -248,6 +259,8 @@ python3 scripts/update_repo.py \
 
 **分类打分逻辑**：一级分类得分 = 自身关键词命中数 + 0.5 × 其最佳二级分类命中数。因此即便只命中二级关键词（如「剪辑」），也能正确归到对应的一级分类（视频），再细到二级（视频编辑）。无匹配时落入兜底分类「工具 / 其他」。
 
+**一个仓库可归属多个分类**：`classify_multi()` 会返回按得分排序、去重后的多个（一级, 二级）组合（默认最多 3 个）。所有分类以**多对多**方式存储在 `repo_categories` 表中（`repos` 表的 `category` / `subcategory` 仅保留第一个作为主分类用于快速展示）。因此搜索时命中仓库的任一分类都会提升相关度，`--category` 过滤也按「包含」语义工作。手动指定时用逗号分隔（`--category "视频,AI"`）即可一次写入多个。
+
 **自定义分类**：直接编辑 `references/categories.json` 即可新增/删除一级或二级分类、调整 `keywords`，保存后立即对后续分类生效。
 
 ---
@@ -271,20 +284,22 @@ python3 scripts/update_repo.py \
 | `url` | 规范仓库地址 |
 | `name` / `owner` | 仓库名 / 拥有者 |
 | `description` / `topics` | 原始描述 / 主题标签（JSON 数组） |
-| `category` / `subcategory` | 一级 / 二级分类 |
+| `category` / `subcategory` | **主分类**（仅第一个分类，用于快速展示；该仓库的全部分类见 `repo_categories`） |
 | `summary` | 中文简介（可由 AI 经 `update_repo.py` 写入） |
 | `stars` / `language` | Star 数 / 主语言 |
 | `created_at` / `pushed_at` | 仓库创建 / 最近推送时间 |
 | `imported_at` / `source` / `tags` | 入库时间 / 来源(add/import) / 自定义标签 |
 
-> 数据库通过 `ALTER TABLE` 做**向后兼容迁移**：旧版本（v1）打开时会自动补上 `subcategory` 列，无需手动处理。详见 `references/schema.md`。
+此外还有 **`repo_categories` 多对多表**：`(id, repo_id, category, subcategory)`，保存每个仓库的**全部**分类组合（一个仓库可有多行）。`repos.category` / `repos.subcategory` 只是其中的第一个。相关辅助函数见 `db.py`：`set_repo_categories` / `get_repo_categories` / `all_repo_categories` / `repo_full_names_with_category`。
+
+> 数据库通过 `ALTER TABLE` 与回填逻辑做**向后兼容迁移**：旧库（v1/v2）打开时会自动补上 `subcategory` 列，并把原有主分类回填进 `repo_categories`，无需手动处理。详见 `references/schema.md`。
 
 ---
 
 ## 搜索与推荐原理
 
 - **分词**：查询文本拆成「拉丁词（含数字与下划线）+ 单个汉字」，再用**子串匹配**判断每个 token 是否出现在字段中（无需中文分词器，召回合理但偏字面）。
-- **加权打分**（本地搜索）：`name` 3.0、`topics` 2.0、`category`（一级名 + 二级名 + 两级关键词）2.0、`description` 1.5、`summary` 1.0、`tags` 1.0。同分时按 Star 数降序。
+- **加权打分**（本地搜索）：`name` 3.0、`topics` 2.0、`category`（该仓库**全部**分类的一级名 + 二级名 + 两级关键词）2.0、`description` 1.5、`summary` 1.0、`tags` 1.0。同分时按 Star 数降序。
 - **混合模式**：本地匹配排在前面（按相关度），远程结果（GitHub 搜索 API，按 Star 排序）接在后，按 `full_name` 去重并标注来源。
 - **推荐**：Trending 抓取结果过滤掉本地已收藏项，按 Star 排序取前 N（5–10）。
 
@@ -337,3 +352,4 @@ A：可换用更具体的关键词；需要更大范围时用 `--hybrid` 混合�
 
 - **v1.0.0**：实现五大能力、SQLite 本地库、可编辑分类法、跨工具兼容（Claude Code / Codex / WorkBuddy）。
 - **分类体系升级**：从单级分类升级为「一级分类 + 二级分类」两级分类，`repos` 表新增 `subcategory` 列（向后兼容迁移）。
+- **v1.1.0**：支持**一个仓库归属多个分类**。新增 `repo_categories` 多对多表；`classify_multi()` 自动归类最多 3 个分类组合；`--category`/`--subcategory` 支持逗号分隔指定多个；`update_repo.py` 新增 `--append` 追加模式；搜索 `--category`/`--subcategory` 改为「包含」过滤。旧库自动迁移。

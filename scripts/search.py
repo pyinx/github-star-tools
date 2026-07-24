@@ -55,11 +55,15 @@ def _json_list(v):
         return str(v)
 
 
-def score_repo(repo, qtokens, category_keywords):
-    score = 0.0
-    cat = repo.get("category") or ""
-    sub = repo.get("subcategory") or ""
-    cat_text = (cat + " " + sub + " " + category_keywords.get(cat, "")).lower()
+def score_repo(repo, qtokens, category_keywords, repo_cats):
+    # Aggregate ALL of the repo's categories (it may belong to several) into the
+    # category scoring text, so a query matching any category boosts the repo.
+    cat_text_parts = []
+    for cc in (repo_cats or []):
+        cat_text_parts.append(cc["category"])
+        cat_text_parts.append(cc["subcategory"])
+        cat_text_parts.append(category_keywords.get(cc["category"], ""))
+    cat_text = " ".join(cat_text_parts).lower()
     fields = {
         "name": (repo.get("name") or "").lower(),
         "topics": _json_list(repo.get("topics")).lower(),
@@ -76,13 +80,14 @@ def score_repo(repo, qtokens, category_keywords):
     return score
 
 
-def cat_disp(repo):
-    cat = repo.get("category") or ""
-    sub = repo.get("subcategory") or ""
-    return f"{cat} / {sub}" if sub else cat
+def cat_disp_multi(repo_cats):
+    return " / ".join(
+        (c + (("/" + s) if s else ""))
+        for c, s in [(x["category"], x["subcategory"]) for x in (repo_cats or [])]
+    )
 
 
-def build_report(query, local, remote, known, data_dir):
+def build_report(query, local, remote, known, data_dir, all_cats):
     lines = [
         f"# GitHub 搜索报告：{query}",
         "",
@@ -95,10 +100,13 @@ def build_report(query, local, remote, known, data_dir):
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for s, repo in local:
+        cats = all_cats.get(repo["full_name"], [])
+        cat_col = " / ".join(c for c, s in [(x["category"], x["subcategory"]) for x in cats] if c)
+        sub_col = " / ".join(s for c, s in [(x["category"], x["subcategory"]) for x in cats] if s)
         summary = (repo.get("summary") or repo.get("description") or "").replace("|", "/").replace("\n", " ")
         lines.append(
             f"| {s:.1f} | [{repo['full_name']}]({repo.get('url')}) | "
-            f"{repo.get('category') or ''} | {repo.get('subcategory') or ''} | "
+            f"{cat_col} | {sub_col} | "
             f"{repo.get('stars', 0)} | {summary} |"
         )
     if remote:
@@ -118,8 +126,8 @@ def main():
     ap.add_argument("query", help="Search keywords or a natural-language need")
     ap.add_argument("--limit", type=int, default=10, help="Max results to show")
     ap.add_argument("--hybrid", action="store_true", help="Also search GitHub remotely and merge")
-    ap.add_argument("--category", help="Restrict local results to a 一级分类")
-    ap.add_argument("--subcategory", help="Restrict local results to a 二级分类")
+    ap.add_argument("--category", help="仅保留『包含』指定一级分类的结果（仓库可有多分类）")
+    ap.add_argument("--subcategory", help="在 --category 基础上进一步限定二级分类")
     ap.add_argument("--token", help="GitHub token for remote search")
     ap.add_argument("--export", help="Write Markdown report to this path")
     ap.add_argument("--data-dir")
@@ -128,16 +136,22 @@ def main():
     cfg = db.load_config(args.data_dir)
     conn = db.get_db(cfg)
     cat_kw = classify.category_keyword_map(cfg)
+    all_cats = db.all_repo_categories(conn)
+
+    # "Contains" filtering: restrict to repos that HAVE the given category
+    # (and optionally subcategory) in their (possibly multiple) classifications.
+    filter_set = None
+    if args.category:
+        filter_set = db.repo_full_names_with_category(conn, args.category, args.subcategory)
 
     qtokens = tokenize(args.query)
 
     local = []
     for repo in db.iter_repos(conn):
-        if args.category and repo.get("category") != args.category:
+        if filter_set is not None and repo["full_name"] not in filter_set:
             continue
-        if args.subcategory and repo.get("subcategory") != args.subcategory:
-            continue
-        s = score_repo(repo, qtokens, cat_kw) if qtokens else 0.0
+        repo_cats = all_cats.get(repo["full_name"], [])
+        s = score_repo(repo, qtokens, cat_kw, repo_cats) if qtokens else 0.0
         local.append((s, repo))
     if not qtokens:
         # empty query → rank purely by stars
@@ -159,7 +173,7 @@ def main():
 
     print(f"# 本地匹配（相关度排序）：{len(local)} 条")
     for s, repo in local[: args.limit]:
-        print(f"  [{s:.1f}] {repo['full_name']}  ({cat_disp(repo)}) "
+        print(f"  [{s:.1f}] {repo['full_name']}  ({cat_disp_multi(all_cats.get(repo['full_name'], []))}) "
               f"★{repo.get('stars', 0)}  {(repo.get('summary') or repo.get('description') or '')[:80]}")
 
     if args.hybrid:
@@ -182,7 +196,7 @@ def main():
             out_path = os.path.join(reports_dir, f"search-{ts}.md")
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         with open(out_path, "w", encoding="utf-8") as f:
-            f.write(build_report(args.query, local, remote, known, db.data_dir(cfg)))
+            f.write(build_report(args.query, local, remote, known, db.data_dir(cfg), all_cats))
         print(f"\n[search] report -> {out_path}")
 
 

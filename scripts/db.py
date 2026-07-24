@@ -19,7 +19,7 @@ DEFAULT_DATA_DIR = os.path.expanduser("~/.github-star-tools")
 CONFIG_FILENAME = "config.json"
 DB_FILENAME = "repos.db"
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 
 
 def _now_iso():
@@ -116,6 +116,18 @@ def init_schema(conn):
         )
         """
     )
+    # Junction table: a repo may belong to MULTIPLE (category, subcategory) pairs.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS repo_categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            repo_id INTEGER NOT NULL,
+            category TEXT NOT NULL,
+            subcategory TEXT,
+            UNIQUE(repo_id, category, subcategory)
+        )
+        """
+    )
     # Migrate: add subcategory column if an older (v1) DB is present.
     cols = {r[1] for r in conn.execute("PRAGMA table_info(repos)").fetchall()}
     if "subcategory" not in cols:
@@ -126,6 +138,15 @@ def init_schema(conn):
         conn.execute("INSERT INTO meta (key, value) VALUES ('db_created_at', ?)", (_now_iso(),))
     else:
         conn.execute("UPDATE meta SET value=? WHERE key='schema_version'", (SCHEMA_VERSION,))
+    # Migrate: backfill the junction table from each repo's legacy primary
+    # category/subcategory so existing collections keep their classifications.
+    if not conn.execute("SELECT 1 FROM repo_categories LIMIT 1").fetchone():
+        for r in conn.execute("SELECT id, category, subcategory FROM repos"):
+            if r[1]:
+                conn.execute(
+                    "INSERT OR IGNORE INTO repo_categories(repo_id, category, subcategory) VALUES(?,?,?)",
+                    (r[0], r[1], r[2] or ""),
+                )
     conn.commit()
 
 
@@ -164,7 +185,7 @@ _COLUMNS = [
 ]
 
 
-def upsert_repo(conn, row):
+def upsert_repo(conn, row, categories=None):
     cols = [c for c in _COLUMNS if c in row and row.get(c) is not None]
     if "full_name" not in cols:
         raise ValueError("row must contain full_name")
@@ -178,6 +199,11 @@ def upsert_repo(conn, row):
     vals = [row.get(c) for c in cols]
     conn.execute(sql, vals)
     conn.commit()
+    # Sync the many-to-many category set, if provided.
+    if categories is not None:
+        rid = get_repo_id(conn, row.get("full_name"))
+        if rid is not None:
+            set_repo_categories(conn, rid, categories)
 
 
 def repo_exists(conn, full_name):
@@ -223,6 +249,68 @@ def iter_repos(conn):
     cols = [d[0] for d in cur.description]
     for row in cur.fetchall():
         yield dict(zip(cols, row))
+
+
+# --------------------------------------------------------------------------- #
+# Category (many-to-many) helpers
+# --------------------------------------------------------------------------- #
+def get_repo_id(conn, full_name):
+    cur = conn.execute("SELECT id FROM repos WHERE full_name=?", (full_name,))
+    r = cur.fetchone()
+    return r[0] if r else None
+
+
+def set_repo_categories(conn, repo_id, pairs):
+    """Replace ALL category pairs for a repo with the given list of
+    (category, subcategory) tuples. Empty/blank categories are skipped."""
+    conn.execute("DELETE FROM repo_categories WHERE repo_id=?", (repo_id,))
+    for cat, sub in pairs:
+        if not cat:
+            continue
+        conn.execute(
+            "INSERT OR IGNORE INTO repo_categories(repo_id, category, subcategory) VALUES(?,?,?)",
+            (repo_id, cat, sub or ""),
+        )
+    conn.commit()
+
+
+def get_repo_categories(conn, repo_id):
+    rows = conn.execute(
+        "SELECT category, subcategory FROM repo_categories WHERE repo_id=? ORDER BY id",
+        (repo_id,),
+    ).fetchall()
+    return [{"category": r[0], "subcategory": r[1] or ""} for r in rows]
+
+
+def all_repo_categories(conn):
+    """Map full_name -> list of {category, subcategory} for every repo."""
+    d = {}
+    for fn, cat, sub in conn.execute(
+        "SELECT r.full_name, rc.category, rc.subcategory "
+        "FROM repos r JOIN repo_categories rc ON rc.repo_id=r.id"
+    ):
+        d.setdefault(fn, []).append({"category": cat, "subcategory": sub or ""})
+    return d
+
+
+def repo_full_names_with_category(conn, category, subcategory=None):
+    """Set of full_name that have the given category (optionally a specific
+    subcategory). Used for 'contains' filtering in search."""
+    if subcategory:
+        rows = conn.execute(
+            "SELECT r.full_name FROM repos r "
+            "JOIN repo_categories rc ON rc.repo_id=r.id "
+            "WHERE rc.category=? AND rc.subcategory=?",
+            (category, subcategory),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT r.full_name FROM repos r "
+            "JOIN repo_categories rc ON rc.repo_id=r.id "
+            "WHERE rc.category=?",
+            (category,),
+        ).fetchall()
+    return {r[0] for r in rows}
 
 
 if __name__ == "__main__":
